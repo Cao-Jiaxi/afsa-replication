@@ -6,9 +6,9 @@ torch==2.11.0
 numpy==2.5.4
 pandas==3.1.1
 pyarrow==26.0.1
-scipy
-matplotlib
-jupyter
+scipy==1.18.1
+matplotlib==3.11.2
+jupyter==1.1.1   # report.ipynb
 pytest==9.2.0
 psutil          # tests/hardware only
 psycopg2-binary>=2.9,<2.10   # afsa/wrds_db.py (not the `wrds` package: it pins pandas < 2.3)

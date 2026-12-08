@@ -4,7 +4,8 @@ Guide for Claude Code in `c:\Claude\AFSA`, loaded every session. Keep it short a
 
 ## 1. Project
 
-- **Course:** AMS 520 *Machine Learning in Quantitative Finance*, Stony Brook, Fall 2026 (Prof. Paweł Polak). Group project with Ander Ibarrondo, who built the data.
+- **Course:** AMS 520 *Machine Learning in Quantitative Finance*, Stony Brook, Fall 2026 (Prof. Paweł Polak). Begun with Ander Ibarrondo, who built the first data; he has dropped the class (known 2026-12-08). Everything in the repository is by the user, Jiaxi (Jesse) Cao, and `README.md` and `report.ipynb` say so, thanking Ander for discussions and the first data. The final deck's title page still lists both (the user asked not to touch the slides for now).
+- **Prof. Polak's requirements (announcement of 2026-12-08):** final presentation Fri 2026-12-11, 11:15–13:45 ET on Zoom, about 20 minutes. Before it: a complete, self-contained repository (code, notebooks, slides, configuration, dependencies); a `README.md` with step-by-step setup and run instructions; every reported result reproducible; large data in a Google Drive folder open to anyone with the link, linked in the README; no credentials; PawPol a collaborator.
 - **Paper:** Epstein, Wang, Choi and Pelger, *Attention Factors for Statistical Arbitrage* (AFSA), ICAIF '25.
 - **Goal now:** settle the open specification (§10), then rerun the Attention Factors + LongConv rows of Table 2 (1998–2021) under it and under `--fill none`.
 - **Later:** Table 3, Figures 2–4, PCA + LongConv, and the 2022–2025 extension. The extension is the professor's main ask; he has already replicated AFSA elsewhere.
@@ -41,6 +42,8 @@ Data\PelgerOldData\  Chen-Pelger-Zhu panel (3.2 GB), only for checking character
 Ander\               copy of Ander's Drive folder (2026-11-12): data\*.parquet, README.md, two HTML references, his CLAUDE.md
 companionpaper\      companion paper's code, in set-sequence-model\ (git-ignored; untrusted: read, never run; parts derive from CRSP)
 NOTES.md             details moved out of this file
+report.ipynb         the interactive report (2026-12-08): the project explained, and the headline numbers recomputed on CPU from the runs'
+                     scan_paths.parquet caches and paper_fig2.csv (no weights needed), each beside its documented value
 README.md            the repo's front page for reviewers (setup, commands, headline results); update its table when DATASETS.md changes, and its
                      Results bullets when SCAN_BUFFER_GRID.md, PAPER_BY_YEAR.md, EXTENSION.md or analysis\rl's decisions change
 slides\              Beamer decks (pdfLaTeX; each folder self-contained, since the READMEs also give Overleaf settings; compile: §3). Phase1\ = the
@@ -55,7 +58,7 @@ JiaxiCaoShare\       copy for the instructor's review (updated 2026-11-16; git-i
 - **Read-only inputs:** `Ander\` and `Data\PelgerOldData\`. `Data\TrainingData\` is rebuilt, never edited.
 - **`Ander\CLAUDE.md`** documents Ander's pipeline and decisions. Its paths, hooks and code are on his machine, and it may load into context when files under `Ander\` are read.
 - **Licence.** Everything in `Ander\data\` and `Data\` derives from CRSP and Compustat (Stony Brook's WRDS subscription).
-    - **GitHub:** WRDS-processed data may be committed to the private repo `Cao-Jiaxi/afsa-replication` (user's decision, 2026-11-13). Raw downloads (`Data\WRDS\raw\`) stay off it.
+    - **GitHub:** the repo `Cao-Jiaxi/afsa-replication` is **public** since 2026-11-16 (user's decision), so no WRDS data of any kind, raw or processed, may be committed. While it was private, processed data could have been (user's decision, 2026-11-13); none was.
     - **Google Drive:** the user shares `JiaxiCaoShare\`, data included, as a Google Drive folder (2026-11-16; link in `README.md`). No WRDS data goes to any other external service.
     - `.gitignore` and the pre-commit hook still block all data, so processed data must be un-ignored deliberately, file by file. The hook also blocks `*.pdf` and files over 5 MB; GitHub itself refuses files over 100 MB.
     - The hook lives in `.git\hooks\`, so a clone has only `.gitignore`.
@@ -87,7 +90,8 @@ Each `afsa\` module opens with a docstring saying what it holds:
 .venv\Scripts\python.exe -m afsa.build_data                   # check sources, rebuild TrainingData\broad (~10 s; --universe common)
 .venv\Scripts\python.exe -m afsa.build_data --fill none       # the §4 policy -> broad_fill-none (~100 s)
 .venv\Scripts\python.exe -m afsa.build_window                 # fixed-per-window universes (--rule window_train, --fill none, --check)
-.venv\Scripts\python.exe -m pytest tests -q                   # 266 tests (~65 s)
+.venv\Scripts\python.exe -m pytest tests -q                   # 253 tests (~35 s; 36 skip without Data\)
+.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute --inplace report.ipynb   # rerun the report (~10 s; needs results\runs and analysis\gap\paper_fig2.csv; AFSA_RESULTS overrides results\)
 .venv\Scripts\python.exe -m afsa.wrds_universe download       # crsp.msf_v2 + crsp.stkdelists -> Data\WRDS\raw\ (~1 min; may need a Duo approval)
 .venv\Scripts\python.exe -m afsa.wrds_universe build          # top 500, broad and common -> Data\WRDS\universe\ (~10 s); then `compare`
 .venv\Scripts\python.exe -m afsa.wrds_universe buffer         # the buffered list -> universe\broad_buffer600.parquet (~10 s); then build_wrds and build_history with --universe wrds_broad_buffer600 (~1 min each)
@@ -308,7 +312,8 @@ On day t, over the N ≤ 500 stocks of the universe, with X_{t−1} ∈ R^{N×79
 - [x] The rest of the data from WRDS (2026-11-13): downloads, the 39 characteristics checked against the CPZ panel, and the training arrays `wrds_broad_fill-none` and `wrds_common_fill-none` (§4), audited twice.
 - [x] The whole table (2026-11-14, the user's request): raw 39 + rf for every security ever listed, every trading day 1989-11 to 2025-12, all checks passing (§4).
 - [ ] Runs on the WRDS-built arrays (2026-11-13), rows below. K = 30: validation 1996–1997, then 1998–2025 in one folder (`attn_K030_universe-wrds_broad_fill-none`; its `summary.json` covers 1998–2025, so score sub-periods with `metrics.summarize(..., save=False)`). The first scoring failed: `metrics.market_returns` ignored the fill suffix of the folder (fixed, with a test). Addentax's −95% day (2022-09-01) is not among any seed's three worst days. Still to do: the other K; a `--universe broad --fill none` run to split the data source from the fill rule.
-- [x] GitHub (2026-11-13, last push 2026-11-16): all code, docs, `README.md` (front page for reviewers; its results table is DATASETS.md's K = 30 rows) and both decks with their compiled `main.pdf` pushed; no data files. `.gitignore` and the hook let `slides/<deck>/main.pdf` through, no other PDF. Invited with write access, the only level a personal repo offers: PawPol (Prof. Polak), Ander-IbBi and ZhishuZha-ng (Zhishu Zhang, accepted), 2026-11-13. Still git-ignored: `tests\hardware\results\` and `analysis\gap\paper_fig2.csv` (rebuilt from the git-ignored PDF).
+- [x] GitHub (2026-11-13, last push 2026-11-16; **public since 2026-11-16**, the user's decision): all code, docs, `README.md` (front page for reviewers; its results table is DATASETS.md's K = 30 rows) and both decks with their compiled `main.pdf` pushed; no data files. `.gitignore` and the hook let `slides/<deck>/main.pdf` through, no other PDF. Invited with write access, the only level a personal repo offers: PawPol (Prof. Polak), Ander-IbBi and ZhishuZha-ng (Zhishu Zhang, accepted), 2026-11-13; Ander accepted by 2026-12-08. PawPol's invitation expired unaccepted, and PawPol was invited again on 2026-12-08 (valid until about 2026-12-15): Prof. Polak's announcement of 2026-12-08 requires PawPol as a collaborator before the final presentation (2026-12-11, Zoom). Still git-ignored: `tests\hardware\results\` and `analysis\gap\paper_fig2.csv` (rebuilt from the git-ignored PDF).
+- [x] Prof. Polak's repository requirements (2026-12-08, §1): `report.ipynb` written and executed (all its recomputed numbers equal the documented ones); `README.md` has the authorship statement and *Reproducing our results* (environment for Windows and Linux/macOS, what to copy from the Drive, tests, the notebook, replaying weights for the reports, from scratch); `requirements.txt` fully pinned; a fresh clone passes the tests and runs the notebook on the Drive copy's results. Still open: the 20-minute deck (59 main slides now) and who presents.
 - [ ] Stale docs, written before the companion code arrived:
     - `build_window.py`, which calls `window` the companion's rule;
     - `analysis\gap\REPORT.md` §2 and §5, `fig2_digitize.py` and `yearly.py`.
